@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redis Caching Lab — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-alt: #222632;
+      --border: #2d3148;
+      --text: #e4e6f0;
+      --text-muted: #8b8fa8;
+      --accent: #6c5ce7;
+      --accent-glow: rgba(108, 92, 231, 0.25);
+      --green: #00d68f;
+      --green-glow: rgba(0, 214, 143, 0.2);
+      --red: #ff6b6b;
+      --red-glow: rgba(255, 107, 107, 0.2);
+      --yellow: #ffc048;
+      --yellow-glow: rgba(255, 192, 72, 0.2);
+      --blue: #4ecdc4;
+      --blue-glow: rgba(78, 205, 196, 0.2);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.25rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .header h1 span { color: var(--accent); }
+
+    .live-dot {
+      width: 8px; height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s ease-in-out infinite;
+      box-shadow: 0 0 8px var(--green-glow);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    .refresh-info {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .container { padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+
+    /* Health bar */
+    .health-bar {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .health-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 50px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    .health-pill .dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      transition: background 0.3s ease;
+    }
+
+    .health-pill.healthy .dot { background: var(--green); box-shadow: 0 0 8px var(--green-glow); }
+    .health-pill.unhealthy .dot { background: var(--red); box-shadow: 0 0 8px var(--red-glow); }
+
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+
+    .card-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+
+    .card-value {
+      font-size: 2.2rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .card-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.4rem; }
+
+    /* Gauge */
+    .gauge-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+
+    .gauge {
+      position: relative;
+      width: 160px;
+      height: 80px;
+      overflow: hidden;
+    }
+
+    .gauge-bg, .gauge-fill {
+      position: absolute;
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      border: 14px solid transparent;
+    }
+
+    .gauge-bg {
+      border-top-color: var(--surface-alt);
+      border-left-color: var(--surface-alt);
+      transform: rotate(-45deg);
+    }
+
+    .gauge-fill {
+      border-top-color: var(--green);
+      border-left-color: var(--green);
+      transform: rotate(-45deg);
+      transition: clip-path 0.6s ease;
+    }
+
+    .gauge-value {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 1.8rem;
+      font-weight: 700;
+    }
+
+    /* Memory bar */
+    .memory-bar-outer {
+      width: 100%;
+      height: 20px;
+      background: var(--surface-alt);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 0.75rem;
+    }
+
+    .memory-bar-inner {
+      height: 100%;
+      border-radius: 10px;
+      background: linear-gradient(90deg, var(--blue), var(--accent));
+      transition: width 0.6s ease;
+    }
+
+    /* Recommendations */
+    .reco-list { list-style: none; }
+
+    .reco-item {
+      padding: 0.6rem 1rem;
+      background: var(--surface-alt);
+      border-left: 3px solid var(--yellow);
+      border-radius: 0 6px 6px 0;
+      margin-bottom: 0.5rem;
+      font-size: 0.85rem;
+    }
+
+    .reco-empty { color: var(--text-muted); font-size: 0.85rem; }
+
+    /* Request log table */
+    .log-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .log-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .log-count {
+      font-size: 0.75rem;
+      background: var(--accent);
+      color: #fff;
+      padding: 0.2rem 0.6rem;
+      border-radius: 50px;
+      font-weight: 600;
+    }
+
+    .log-table-wrap {
+      max-height: 420px;
+      overflow-y: auto;
+    }
+
+    .log-table-wrap::-webkit-scrollbar { width: 6px; }
+    .log-table-wrap::-webkit-scrollbar-track { background: var(--surface); }
+    .log-table-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-alt);
+      padding: 0.6rem 1rem;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 0.7rem;
+    }
+
+    tbody td {
+      padding: 0.55rem 1rem;
+      border-top: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr { transition: background 0.15s ease; }
+    tbody tr:hover { background: var(--surface-alt); }
+
+    .method-badge {
+      font-weight: 600;
+      font-size: 0.72rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      display: inline-block;
+    }
+    .method-GET { background: rgba(78,205,196,0.15); color: var(--blue); }
+    .method-POST { background: rgba(108,92,231,0.15); color: var(--accent); }
+    .method-PUT { background: rgba(255,192,72,0.15); color: var(--yellow); }
+    .method-DELETE { background: rgba(255,107,107,0.15); color: var(--red); }
+
+    .status-2xx { color: var(--green); }
+    .status-4xx { color: var(--yellow); }
+    .status-5xx { color: var(--red); }
+
+    .cache-hit { color: var(--green); font-weight: 600; }
+    .cache-miss { color: var(--red); font-weight: 600; }
+    .cache-na { color: var(--text-muted); }
+
+    .time-fast { color: var(--green); }
+    .time-medium { color: var(--yellow); }
+    .time-slow { color: var(--red); }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in { animation: fadeIn 0.3s ease; }
+
+    @media (max-width: 768px) {
+      .container { padding: 1rem; }
+      .health-bar { flex-wrap: wrap; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>⚡ <span>Redis Caching Lab</span> — Dashboard</h1>
+    <div class="refresh-info">
+      <span class="live-dot"></span>
+      Live — refreshes every 3s
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Health bar -->
+    <div class="health-bar" id="health-bar">
+      <div class="health-pill" id="pill-redis">
+        <div class="dot"></div>
+        Redis: loading...
+      </div>
+      <div class="health-pill" id="pill-postgres">
+        <div class="dot"></div>
+        PostgreSQL: loading...
+      </div>
+      <div class="health-pill" id="pill-uptime">
+        <div class="dot"></div>
+        Uptime: —
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="grid">
+      <!-- Hit Rate Gauge -->
+      <div class="card">
+        <div class="card-label">Cache Hit Rate</div>
+        <div class="gauge-container">
+          <div style="font-size: 2.5rem; font-weight: 700;" id="hit-rate-value">—</div>
+          <div class="card-sub" id="hit-rate-detail">Hits: — / Misses: —</div>
+        </div>
+      </div>
+
+      <!-- Redis Memory -->
+      <div class="card">
+        <div class="card-label">Redis Memory Usage</div>
+        <div class="card-value" id="memory-value">—</div>
+        <div class="memory-bar-outer">
+          <div class="memory-bar-inner" id="memory-bar" style="width: 0%"></div>
+        </div>
+        <div class="card-sub" id="memory-sub">of 256 MB max</div>
+      </div>
+
+      <!-- Total Keys -->
+      <div class="card">
+        <div class="card-label">Total Keys</div>
+        <div class="card-value" id="keys-value" style="color: var(--blue);">—</div>
+        <div class="card-sub">Active keys in Redis</div>
+      </div>
+
+      <!-- Connected Clients -->
+      <div class="card">
+        <div class="card-label">Connected Clients</div>
+        <div class="card-value" id="clients-value" style="color: var(--accent);">—</div>
+        <div class="card-sub">Active Redis connections</div>
+      </div>
+
+      <!-- Evicted Keys -->
+      <div class="card">
+        <div class="card-label">Evicted Keys</div>
+        <div class="card-value" id="evicted-value">—</div>
+        <div class="card-sub">Keys evicted by LRU policy</div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="card">
+        <div class="card-label">Recommendations</div>
+        <div id="recommendations">
+          <p class="reco-empty">No data yet</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Request log -->
+    <div class="log-section">
+      <div class="log-header">
+        <h2>📋 Request Log</h2>
+        <span class="log-count" id="log-count">0</span>
+      </div>
+      <div class="log-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Method</th>
+              <th>Path</th>
+              <th>Status</th>
+              <th>Cache</th>
+              <th>Response</th>
+            </tr>
+          </thead>
+          <tbody id="log-body">
+            <tr><td colspan="6" class="empty-state">Waiting for requests...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function formatTime(iso) {
+      return new Date(iso).toLocaleTimeString('en-GB', { hour12: false });
+    }
+
+    function parseMemoryMB(str) {
+      if (!str || str === 'N/A') return 0;
+      const val = parseFloat(str);
+      if (str.includes('K')) return val / 1024;
+      if (str.includes('G')) return val * 1024;
+      return val;
+    }
+
+    async function fetchJSON(url) {
+      try {
+        const res = await fetch(url);
+        return await res.json();
+      } catch {
+        return null;
+      }
+    }
+
+    function updateHealth(data) {
+      if (!data) return;
+
+      const redis = $('pill-redis');
+      const pg = $('pill-postgres');
+      const uptime = $('pill-uptime');
+
+      redis.className = `health-pill ${data.redis === 'connected' ? 'healthy' : 'unhealthy'}`;
+      redis.innerHTML = `<div class="dot"></div>Redis: ${data.redis}`;
+
+      pg.className = `health-pill ${data.postgres === 'connected' ? 'healthy' : 'unhealthy'}`;
+      pg.innerHTML = `<div class="dot"></div>PostgreSQL: ${data.postgres}`;
+
+      const mins = Math.floor(data.uptime / 60);
+      const secs = Math.floor(data.uptime % 60);
+      uptime.className = 'health-pill healthy';
+      uptime.innerHTML = `<div class="dot"></div>Uptime: ${mins}m ${secs}s`;
+    }
+
+    function updateMetrics(data) {
+      if (!data) return;
+
+      // Hit rate
+      const rate = parseFloat(data.application.hitRate) || 0;
+      $('hit-rate-value').textContent = data.application.hitRate;
+      $('hit-rate-value').style.color = rate >= 80 ? 'var(--green)' : rate >= 50 ? 'var(--yellow)' : 'var(--red)';
+      $('hit-rate-detail').textContent = `Hits: ${data.application.hits} / Misses: ${data.application.misses} / Errors: ${data.application.errors}`;
+
+      // Memory
+      const memStr = data.redis.usedMemory || 'N/A';
+      const memMB = parseMemoryMB(memStr);
+      const memPct = Math.min((memMB / 256) * 100, 100);
+      $('memory-value').textContent = memStr;
+      $('memory-bar').style.width = memPct + '%';
+      $('memory-sub').textContent = `${memPct.toFixed(1)}% of 256 MB max`;
+
+      // Keys
+      $('keys-value').textContent = data.redis.totalKeys ?? '—';
+
+      // Clients
+      $('clients-value').textContent = data.redis.connectedClients ?? '—';
+
+      // Evicted
+      const evicted = data.redis.evictedKeys ?? '0';
+      $('evicted-value').textContent = evicted;
+      $('evicted-value').style.color = parseInt(evicted) > 0 ? 'var(--yellow)' : 'var(--green)';
+
+      // Recommendations
+      const recoEl = $('recommendations');
+      if (data.recommendations && data.recommendations.length > 0) {
+        recoEl.innerHTML = '<ul class="reco-list">' +
+          data.recommendations.map(r => `<li class="reco-item">${r}</li>`).join('') +
+          '</ul>';
+      } else {
+        recoEl.innerHTML = '<p class="reco-empty">✅ All good — no issues detected</p>';
+      }
+    }
+
+    function updateLogs(logs) {
+      if (!logs) return;
+
+      $('log-count').textContent = logs.length;
+
+      if (logs.length === 0) {
+        $('log-body').innerHTML = '<tr><td colspan="6" class="empty-state">Waiting for requests...</td></tr>';
+        return;
+      }
+
+      $('log-body').innerHTML = logs.map((l, i) => {
+        const statusClass = l.statusCode < 300 ? 'status-2xx' : l.statusCode < 500 ? 'status-4xx' : 'status-5xx';
+        const cacheClass = l.cacheResult === 'HIT' ? 'cache-hit' : l.cacheResult === 'MISS' ? 'cache-miss' : 'cache-na';
+        const timeClass = l.responseTime < 10 ? 'time-fast' : l.responseTime < 100 ? 'time-medium' : 'time-slow';
+
+        return `<tr class="${i === 0 ? 'fade-in' : ''}">
+          <td>${formatTime(l.timestamp)}</td>
+          <td><span class="method-badge method-${l.method}">${l.method}</span></td>
+          <td>${l.path}</td>
+          <td class="${statusClass}">${l.statusCode}</td>
+          <td class="${cacheClass}">${l.cacheResult}</td>
+          <td class="${timeClass}">${l.responseTime}ms</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function refresh() {
+      const [health, metrics, logs] = await Promise.all([
+        fetchJSON('/health'),
+        fetchJSON('/metrics/cache'),
+        fetchJSON('/metrics/requests?limit=50')
+      ]);
+
+      updateHealth(health);
+      updateMetrics(metrics);
+      updateLogs(logs);
+    }
+
+    // Initial load + interval
+    refresh();
+    setInterval(refresh, 3000);
+  </script>
+</body>
+</html>

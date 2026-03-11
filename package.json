@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "express": "^5.2.1",
+    "pg": "^8.13.0",
+    "redis": "^5.11.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  },
+  "name": "redis-caching-lab",
+  "version": "1.0.0",
+  "description": "Hands-on Redis caching patterns with Node.js, Express, PostgreSQL and Docker",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "test": "jest --forceExit --detectOpenHandles"
+  },
+  "keywords": ["redis", "caching", "postgresql", "docker", "express"],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
