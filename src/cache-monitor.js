@@ -1,8 +1,9 @@
 const express = require('express');
 
 class CacheMonitor {
-  constructor(redisClient) {
+  constructor(redisClient, metricsHooks = {}) {
     this.client = redisClient;
+    this.metricsHooks = metricsHooks;
     this.metrics = {
       hits: 0,
       misses: 0,
@@ -10,9 +11,29 @@ class CacheMonitor {
     };
   }
 
-  recordHit() { this.metrics.hits++; }
-  recordMiss() { this.metrics.misses++; }
-  recordError() { this.metrics.errors++; }
+  updateHitRateGauge() {
+    if (this.metricsHooks.setHitRate) {
+      this.metricsHooks.setHitRate(this.getHitRate());
+    }
+  }
+
+  recordHit() {
+    this.metrics.hits++;
+    if (this.metricsHooks.recordHit) this.metricsHooks.recordHit();
+    this.updateHitRateGauge();
+  }
+
+  recordMiss() {
+    this.metrics.misses++;
+    if (this.metricsHooks.recordMiss) this.metricsHooks.recordMiss();
+    this.updateHitRateGauge();
+  }
+
+  recordError() {
+    this.metrics.errors++;
+    if (this.metricsHooks.recordError) this.metricsHooks.recordError();
+    this.updateHitRateGauge();
+  }
 
   getHitRate() {
     const total = this.metrics.hits + this.metrics.misses;
@@ -89,13 +110,18 @@ class CacheMonitor {
   }
 }
 
-const createRouter = (client) => {
+const createRouter = (client, metricsHooks = {}) => {
   const router = express.Router();
-  const monitor = new CacheMonitor(client);
+  const monitor = new CacheMonitor(client, metricsHooks);
 
   router.get('/cache', async (req, res) => {
-    const report = await monitor.getCacheReport();
-    res.json(report);
+    try {
+      const report = await monitor.getCacheReport();
+      res.json(report);
+    } catch (err) {
+      monitor.recordError();
+      res.status(500).json({ error: 'Failed to gather cache metrics' });
+    }
   });
 
   return { router, monitor };

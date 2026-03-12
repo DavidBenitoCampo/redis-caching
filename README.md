@@ -57,7 +57,10 @@ Once running:
 |-------------------|------------------------------|----------------------------|
 | Dashboard         | http://localhost:3000         | Real-time monitoring UI    |
 | Redis Commander   | http://localhost:8081         | Redis key browser          |
+| Prometheus        | http://localhost:9090         | Time-series metrics store  |
+| Grafana           | http://localhost:3001         | Metrics dashboard (admin/admin) |
 | Health Check      | http://localhost:3000/health  | Service health status      |
+| Prometheus Export | http://localhost:3000/metrics | Prometheus scrape endpoint |
 | Cache Metrics     | http://localhost:3000/metrics/cache | Cache report (JSON)  |
 | Request Logs      | http://localhost:3000/metrics/requests | Recent requests (JSON) |
 
@@ -224,6 +227,8 @@ redis-caching/
 | [PostgreSQL](https://www.postgresql.org/)                            | Persistent database          |
 | [Redis](https://redis.io/)                                           | In-memory cache              |
 | [Redis Commander](https://github.com/joeferner/redis-commander)      | Redis GUI for inspection     |
+| [Prometheus](https://prometheus.io/)                                  | Metrics scraping/storage     |
+| [Grafana](https://grafana.com/)                                       | Visualization dashboards     |
 | [Jest](https://jestjs.io/)                                           | Automated testing            |
 | [Docker](https://www.docker.com/) + Docker Compose                   | Containerized environments   |
 
