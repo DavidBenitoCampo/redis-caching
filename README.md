@@ -1,6 +1,6 @@
-# 🚀 Redis Caching Lab
+# Redis Caching Lab
 
-A hands-on project exploring **real-world Redis caching patterns** with Node.js, Express, PostgreSQL, and Docker. Includes a **real-time monitoring dashboard**, automated tests, and five distinct caching strategies — all containerized and ready to run with a single command.
+Exploring **Redis caching patterns** with Node.js, Express, PostgreSQL, and Docker. Includes a **real-time monitoring dashboard**, automated tests, and five distinct caching strategies, all containerized and ready to run with a single command.
 
 ## 📋 Table of Contents
 
